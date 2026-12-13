@@ -41,6 +41,7 @@ Tiến độ theo §8 của [docs/Ammic_SPEC.md](docs/Ammic_SPEC.md).
 - [x] Import WAV (PCM16, ≤10 MB, ≤20 s), nghe thử trước khi thay, root note, đổi mẫu ở biên ô khi đang phát
 - [x] IndexedDB: projects, samples, settings. Autosave 500 ms, flush khi đổi project, xử lý quota
 - [x] Import/Export `.loop`, demo studio.loop, xóa project có xác nhận
+- [x] Lưu script thành file: Ctrl/⌘+S ghi đè file đã gắn (File System Access API), Lưu thành…, Mở file (Ctrl/⌘+O), nhớ liên kết sau reload, fallback tải xuống
 - [x] Reload không tự phát
 
 ## §8.5 Kiểm chứng — xong (trong phạm vi môi trường có sẵn)

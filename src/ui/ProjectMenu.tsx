@@ -6,6 +6,12 @@ export function ProjectMenu({ c, s }: { c: AppController; s: AppState }) {
   const ref = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
   useEffect(() => {
+    c.onOpenFallback = () => file.current?.click()
+    return () => {
+      c.onOpenFallback = null
+    }
+  }, [c])
+  useEffect(() => {
     if (!open) return
     void c.refreshProjects()
     const close = (e: MouseEvent) => {
@@ -43,11 +49,17 @@ export function ProjectMenu({ c, s }: { c: AppController; s: AppState }) {
           <button role="menuitem" onClick={act(() => c.openStudioDemo())} data-testid="open-studio">
             Mở demo studio (9 track)
           </button>
-          <button role="menuitem" onClick={act(() => file.current?.click())}>
-            Import .loop…
+          <button role="menuitem" onClick={act(() => c.openFileOrFallback())} data-testid="open-file">
+            Mở file .loop… <small>Ctrl/⌘+O</small>
           </button>
-          <button role="menuitem" onClick={act(() => c.exportLoop())} title="Chỉ chứa code, không kèm sample và mixer">
-            Export .loop (chỉ code)
+          <button role="menuitem" onClick={act(() => c.saveFile())} data-testid="save-file">
+            Lưu file <small>Ctrl/⌘+S</small>
+          </button>
+          <button role="menuitem" onClick={act(() => c.saveFileAs())} data-testid="save-file-as">
+            Lưu thành… <small>Ctrl/⌘+Shift+S</small>
+          </button>
+          <button role="menuitem" onClick={act(() => c.exportLoop())} title="Tải một bản sao, không đổi file đang gắn">
+            Tải bản sao .loop
           </button>
           <label className="menu-check">
             <input type="checkbox" checked={s.settings.lineNumbers} onChange={(e) => c.setLineNumbers(e.target.checked)} /> Số dòng

@@ -31,6 +31,9 @@ Mở http://localhost:5173. Lần đầu app nạp `examples/first.loop` (projec
 | Phím | Tác dụng |
 |---|---|
 | Ctrl/⌘ + Enter | Play, hoặc Update toàn bài khi đang phát (áp dụng ở đầu ô kế tiếp) |
+| Ctrl/⌘ + S | Lưu code thành file `.loop`. Lần đầu hỏi chỗ lưu, các lần sau ghi đè đúng file đó |
+| Ctrl/⌘ + Shift + S | Lưu thành file khác |
+| Ctrl/⌘ + O | Mở file `.loop` thành project mới (không ghi đè bài đang mở) |
 | Esc | Thoát Perform. Ngoài Perform thì Stop. Nếu popup gợi ý đang mở, Esc đầu tiên chỉ đóng popup |
 | Ctrl/⌘ + . | Panic: ngắt master ngay, hủy mọi voice, timer và pending |
 | Ctrl/⌘ + Shift + P | Bật/tắt Perform |
@@ -66,7 +69,7 @@ src/language  lexer, parser, mini-notation, diagnostics, worker (TS thuần, kh�
 src/music     phân số BigInt, expandCycle, struct, preset mặc định theo tên
 src/audio     clock (TempoMap), planner, scheduler cửa sổ 120 ms, graph Web Audio, voices, WAV, transport, offline
 src/editor    CodeMirror: cú pháp, lint 150 ms, map span theo revision, mark đang phát, spiral, gợi ý, hover @
-src/project   IndexedDB (projects, samples, settings), migration
+src/project   IndexedDB (projects, samples, settings, files), migration, lưu/mở file .loop
 src/ui        React: header, mixer, footer, Perform, AppController
 tests/unit    Vitest (đọc tests/fixtures.json)
 tests/e2e     Playwright
@@ -77,9 +80,19 @@ tests/e2e     Playwright
 - Highlight ước lượng thời điểm đang nghe bằng `getOutputTimestamp()`, có trừ độ trễ 6 ms của compressor master. Span được map qua `ChangeSet` tính từ snapshot lúc nhấn Update. Token bị sửa thì mark ẩn đi cho tới khi áp dụng bản mới. Mark là effect nên không vào lịch sử undo.
 - Đường tín hiệu: voice → envelope → gain/pan track → bus revision → master compressor → master −6 dB. Track mặc định −12 dB, hợp âm giảm gain theo 1/√n, tối đa 96 voice (voice đang release bị cướp trước, fade 5 ms).
 
+## Lưu script thành file
+
+Bên cạnh autosave vào IndexedDB của browser, có thể lưu code ra file `.loop` (UTF-8, chỉ chứa code, không kèm sample và mixer):
+
+- Nút **Lưu file** trên header, hoặc Ctrl/⌘ + S. Lần đầu hỏi chỗ lưu (gợi ý `<tên project>.loop`), các lần sau ghi đè đúng file đó, không hỏi lại. Header hiện tên file, có chấm vàng ● khi code đã sửa mà chưa lưu vào file.
+- **Bài ▾ → Mở file .loop…** (Ctrl/⌘ + O) mở file thành project mới và gắn luôn với file đó, nên Ctrl/⌘ + S sẽ ghi về đúng file vừa mở.
+- Liên kết project ↔ file được nhớ trong IndexedDB, sau reload vẫn còn. Browser có thể hỏi lại quyền ghi ở lần lưu đầu tiên sau khi mở lại trang.
+- Ghi đè tại chỗ cần File System Access API (Chrome, Edge và các browser Chromium). Safari và Firefox không có API này: Ctrl/⌘ + S sẽ tải xuống một file `.loop` mới, còn Mở file dùng hộp chọn file thông thường.
+- **Tải bản sao .loop** luôn tải xuống một bản riêng, không đổi file đang gắn.
+
 ## Mẫu vocal chop
 
-Trên track `note`, nút **Import** nhận WAV PCM 16 bit mono hoặc stereo, tối đa 10 MB và 20 s. App decode và cho nghe thử trước khi thay mẫu cũ. File lỗi thì báo E06 và giữ nguyên mẫu cũ. Root mặc định là C4, `playbackRate = 2^((midi−root)/12)`. Mẫu được lưu dạng Blob trong IndexedDB của chính browser, không gửi lên đâu cả. Nếu thay mẫu khi nhạc đang phát, mẫu mới vào ở biên ô kế tiếp. Export `.loop` chỉ chứa code, không kèm sample và mixer.
+Trên track `note`, nút **Import** nhận WAV PCM 16 bit mono hoặc stereo, tối đa 10 MB và 20 s. App decode và cho nghe thử trước khi thay mẫu cũ. File lỗi thì báo E06 và giữ nguyên mẫu cũ. Root mặc định là C4, `playbackRate = 2^((midi−root)/12)`. Mẫu được lưu dạng Blob trong IndexedDB của chính browser, không gửi lên đâu cả. Nếu thay mẫu khi nhạc đang phát, mẫu mới vào ở biên ô kế tiếp. File `.loop` chỉ chứa code, không kèm sample và mixer.
 
 ## Kiểm thử
 
@@ -110,10 +123,12 @@ Bảng ánh xạ tiêu chí nghiệm thu §9 sang test:
 | T13 | e2e "T13" (OfflineAudioContext) + unit "1000 ô không trôi" |
 | T14 | e2e "T14" (100 onset, p95) |
 | T15 | `tests/unit/language.test.ts` + e2e "T07/T15" |
+| Lưu file | `tests/unit/files.test.ts` + `tests/e2e/files.spec.ts` (hộp thoại giả lập và nhánh tải xuống) |
 
 ### Tương thích đã kiểm tra
 
 - Chromium 153 headless (Playwright 1.63), Linux x86_64, AudioContext 44,1 kHz, `baseLatency` 0,01 s, `outputLatency` 0,032 s do browser báo. Đây là môi trường e2e duy nhất đã chạy.
+- Hộp thoại lưu/mở file thật của hệ điều hành chưa được bấm thử: e2e headless dùng File System Access API giả lập, còn nhánh tải xuống thì chạy thật.
 - **Chưa chạy**: Safari macOS, Firefox, Chrome có giao diện với loa thật, thiết bị di động. Không ghi đạt cho các browser này.
 
 ## Giới hạn đã biết

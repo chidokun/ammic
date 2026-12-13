@@ -17,6 +17,9 @@ export const gutterCompartment = new Compartment()
 
 export type EditorHooks = {
   run: () => void
+  save: () => void
+  saveAs: () => void
+  open: () => void
   /** Esc: thoát trình diễn, nếu không thì Stop. */
   escape: () => void
   onDocChanged: (doc: string) => void
@@ -65,6 +68,9 @@ export function createEditorState(doc: string, hooks: EditorHooks): EditorState 
     Prec.highest(
       keymap.of([
         { key: 'Mod-Enter', run: () => (hooks.run(), true), preventDefault: true },
+        { key: 'Mod-s', run: () => (hooks.save(), true), preventDefault: true },
+        { key: 'Mod-Shift-s', run: () => (hooks.saveAs(), true), preventDefault: true },
+        { key: 'Mod-o', run: () => (hooks.open(), true), preventDefault: true },
         {
           key: 'Escape',
           run: (view) => {

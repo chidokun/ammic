@@ -22,6 +22,15 @@ export type SampleRecord = {
   createdAt: number
 }
 
+/** Liên kết project với file .loop trên máy. savedText: nội dung lần ghi file gần nhất. */
+export type FileLink = {
+  projectId: string
+  name: string
+  savedText: string
+  /** Chỉ có khi browser hỗ trợ File System Access API. */
+  handle?: FileSystemFileHandle
+}
+
 export type Settings = {
   lastProjectId: string | null
   theme: 'dark'

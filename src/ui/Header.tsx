@@ -34,7 +34,7 @@ export function Header({ c, s, onToggleMixer }: { c: AppController; s: AppState;
             <circle cx="16" cy="16" r="10" fill="none" stroke="#666" strokeWidth="1.5" />
             <path d="M16 6a10 10 0 0 1 10 10" fill="none" stroke="#e8634a" strokeWidth="3" strokeLinecap="round" />
           </svg>
-          Ammic
+          <span className="brand-text">Ammic</span>
         </span>
         <input
           className="title"
@@ -88,6 +88,23 @@ export function Header({ c, s, onToggleMixer }: { c: AppController; s: AppState;
         </span>
       </div>
       <div className="h-right">
+        <button
+          className="btn ghost file-btn"
+          onClick={() => void c.saveFile()}
+          data-testid="file"
+          title={
+            s.file
+              ? `${s.file.name}${s.fileDirty ? ' — có thay đổi chưa lưu vào file' : ' — đã lưu'}. Lưu (Ctrl/⌘+S)`
+              : 'Lưu code thành file .loop (Ctrl/⌘+S)'
+          }
+        >
+          <span className="fname">{s.file ? s.file.name : 'Lưu file'}</span>
+          {s.file && s.fileDirty && (
+            <span className="fdot" aria-label="chưa lưu vào file" data-testid="file-dirty">
+              ●
+            </span>
+          )}
+        </button>
         <ProjectMenu c={c} s={s} />
         <button className="btn ghost mixer-toggle" onClick={onToggleMixer} title="Mixer">
           Mixer

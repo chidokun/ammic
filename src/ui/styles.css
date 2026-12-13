@@ -44,6 +44,9 @@ button, input, select { font: inherit; color: inherit; }
 .pill.pending { background: #5a3d0a; color: #ffd27a; }
 .pill.dirty { background: #3a3d41; color: #ddd; }
 .mixer-toggle, .drawer-close { display: none; }
+.file-btn { display: flex; align-items: center; gap: 4px; max-width: 200px; }
+.file-btn .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+.file-btn .fdot { color: #e0b03c; font-size: 10px; }
 
 .menu { position: relative; }
 .menu-pop { position: absolute; right: 0; top: 34px; z-index: 50; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); min-width: 240px; padding: 6px; display: flex; flex-direction: column; }
@@ -117,13 +120,17 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 599px) {
   .app { grid-template-rows: auto 1fr 26px; }
   .header { flex-wrap: wrap; padding: 6px 8px; gap: 6px; row-gap: 6px; }
-  .h-left { flex: 1; }
+  .h-left { flex: 1 1 0; min-width: 0; }
+  .h-right { flex: none; gap: 4px; }
+  .h-right .btn { padding: 5px 7px; }
+  .brand .brand-text { display: none; }
   .h-transport { order: 3; flex-basis: 100%; flex-wrap: nowrap; }
-  .title { width: 110px; }
+  .title { width: auto; flex: 1 1 auto; min-width: 0; }
   .status { font-size: 12px; }
   .mixer { top: 96px; }
   .btn.primary { min-width: 0; }
   .bpm span { display: none; }
+  .file-btn { max-width: 90px; }
 }
 
 /* ---------- perform ---------- */

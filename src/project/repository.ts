@@ -1,8 +1,8 @@
-import { DEFAULT_SETTINGS, type ProjectV1, type SampleRecord, type Settings } from './types'
+import { DEFAULT_SETTINGS, type FileLink, type ProjectV1, type SampleRecord, type Settings } from './types'
 import { migrateProject } from './migration'
 
 const DB_NAME = 'ammic'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((res, rej) => {
@@ -35,6 +35,8 @@ export class Repository {
         s.createIndex('projectId', 'projectId')
       }
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings')
+      // v2: liên kết project ↔ file .loop trên máy.
+      if (!db.objectStoreNames.contains('files')) db.createObjectStore('files', { keyPath: 'projectId' })
     }
     return new Repository(await req(open))
   }
@@ -69,13 +71,30 @@ export class Repository {
     await this.write(['projects'], (tx) => tx.objectStore('projects').put(rec))
   }
 
-  /** Xóa project và mọi sample của nó. */
+  /** Xóa project, mọi sample và liên kết file của nó (file trên máy không bị xóa). */
   async deleteProject(id: string): Promise<void> {
     const samples = await this.listSamples(id)
-    await this.write(['projects', 'samples'], (tx) => {
+    await this.write(['projects', 'samples', 'files'], (tx) => {
       tx.objectStore('projects').delete(id)
+      tx.objectStore('files').delete(id)
       for (const s of samples) tx.objectStore('samples').delete(s.id)
     })
+  }
+
+  async getFileLink(projectId: string): Promise<FileLink | null> {
+    return ((await req(this.db.transaction('files').objectStore('files').get(projectId))) as FileLink | undefined) ?? null
+  }
+
+  /** Lưu liên kết file. Handle không clone được (browser cũ) thì lưu không kèm handle. */
+  async putFileLink(link: FileLink): Promise<void> {
+    try {
+      await this.write(['files'], (tx) => tx.objectStore('files').put(link))
+    } catch (e) {
+      if (!link.handle || e instanceof QuotaError) throw e
+      const { handle: _h, ...rest } = link
+      void _h
+      await this.write(['files'], (tx) => tx.objectStore('files').put(rest))
+    }
   }
 
   async putSample(s: SampleRecord): Promise<void> {

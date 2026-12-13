@@ -31,6 +31,18 @@ export function App({ controller: c }: { controller: AppController }) {
         return
       }
       if (e.defaultPrevented) return
+      const k = e.key.toLowerCase()
+      if (isMod(e) && k === 's') {
+        // Không để browser lưu cả trang web.
+        e.preventDefault()
+        void (e.shiftKey ? c.saveFileAs() : c.saveFile())
+        return
+      }
+      if (isMod(e) && !e.shiftKey && k === 'o') {
+        e.preventDefault()
+        c.openFileOrFallback()
+        return
+      }
       if (isMod(e) && e.key === 'Enter') {
         e.preventDefault()
         void c.run()

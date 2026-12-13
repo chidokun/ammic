@@ -60,7 +60,7 @@ export function Footer({ c, s }: { c: AppController; s: AppState }) {
       )}
       <span className="spacer" />
       <span className="keys" title="Phím tắt">
-        ⌘/Ctrl+Enter chạy · Esc dừng · ⌘/Ctrl+. panic · ⌘/Ctrl+Shift+P perform
+        ⌘/Ctrl+Enter chạy · ⌘/Ctrl+S lưu file · Esc dừng · ⌘/Ctrl+. panic · ⌘/Ctrl+Shift+P perform
       </span>
     </footer>
   )

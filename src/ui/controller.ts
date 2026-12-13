@@ -12,7 +12,8 @@ import { setPlaying, type PlayingMark } from '../editor/playing'
 import { dropRevisions, mapSpan, registerRevision, revisionField } from '../editor/revmap'
 import { getSpiral, type SpiralInfo } from '../editor/spiral'
 import { QuotaError, Repository, newId } from '../project/repository'
-import { DEFAULT_BPM, DEFAULT_SETTINGS, MAX_BPM, MIN_BPM, type ProjectV1, type SampleRecord, type Settings } from '../project/types'
+import { DEFAULT_BPM, DEFAULT_SETTINGS, MAX_BPM, MIN_BPM, type FileLink, type ProjectV1, type SampleRecord, type Settings } from '../project/types'
+import { canOpenPicker, canSaveInPlace, downloadText, loopFileName, normalizeText, pickOpenHandle, pickSaveHandle, writeHandle } from '../project/files'
 import { FIRST_LOOP, STUDIO_LOOP } from './examples'
 
 export type TrackInfo = {
@@ -43,6 +44,10 @@ export type AppState = {
   samples: Readonly<Record<string, { name: string }>>
   notice: string | null
   projects: readonly { id: string; title: string; updatedAt: number }[]
+  /** File .loop gắn với project (null nếu chưa lưu ra file lần nào). */
+  file: { name: string; inPlace: boolean } | null
+  /** Code khác nội dung lần lưu file gần nhất. */
+  fileDirty: boolean
 }
 
 const EMPTY_PROJECT: AppState['project'] = {
@@ -94,8 +99,11 @@ export class AppController {
   private readonly sampleBuffers = new Map<string, AudioBuffer>()
   private reducedMotion = false
   private lastLintTracks: readonly TrackInfo[] = []
+  private fileLink: FileLink | null = null
   /** Chẩn đoán T14: độ lệch (giây) giữa frame đầu tiên mark sáng và mốc audio ước tính. */
   syncLog: number[] | null = null
+  /** UI đăng ký: mở input file khi browser không có showOpenFilePicker. */
+  onOpenFallback: (() => void) | null = null
 
   constructor() {
     this.st = {
@@ -122,6 +130,8 @@ export class AppController {
       samples: {},
       notice: null,
       projects: [],
+      file: null,
+      fileDirty: false,
     }
     this.transport = new Transport<AudioContext>({
       createContext: () => new AudioContext({ latencyHint: 'interactive' }),
@@ -222,7 +232,16 @@ export class AppController {
         /* bỏ qua */
       }
     }
+    let link: FileLink | null = null
+    try {
+      link = (await this.repo?.getFileLink(p.id)) ?? null
+    } catch {
+      link = null
+    }
+    this.fileLink = link
     this.set({
+      file: link ? { name: link.name, inPlace: !!link.handle } : null,
+      fileDirty: link ? link.savedText !== p.draft : false,
       project: { ...meta, mixer: cloneMixerMap(p.mixer) },
       settings: { ...settings, lastProjectId: p.id },
       samples,
@@ -241,6 +260,9 @@ export class AppController {
   private makeState(doc: string) {
     return createEditorState(doc, {
       run: () => void this.run(),
+      save: () => void this.saveFile(),
+      saveAs: () => void this.saveFileAs(),
+      open: () => this.openFileOrFallback(),
       escape: () => (this.st.perform ? this.setPerform(null) : this.stop()),
       onDocChanged: (d) => this.onDocChanged(d),
       compile: this.compiler.compile,
@@ -267,6 +289,8 @@ export class AppController {
     this.draft = doc
     const dirty = this.computeDirty()
     if (dirty !== this.st.dirty) this.set({ dirty })
+    const fileDirty = this.fileLink ? this.fileLink.savedText !== doc : false
+    if (fileDirty !== this.st.fileDirty) this.set({ fileDirty })
     this.scheduleSave()
   }
 
@@ -577,22 +601,87 @@ export class AppController {
   }
 
   /** Import .loop mở thành project mới, không ghi đè bài hiện tại. */
-  async importLoop(file: File) {
-    const text = (await file.text()).replace(/\r\n?/g, '\n')
+  async importLoop(file: File, handle?: FileSystemFileHandle) {
+    const text = normalizeText(await file.text())
     const title = file.name.replace(/\.loop$/i, '') || 'Imported'
     await this.newProject(text, title)
+    await this.linkFile({ projectId: this.st.project.id, name: file.name, savedText: text, ...(handle ? { handle } : {}) })
   }
 
-  /** Export .loop chỉ chứa code UTF-8. */
+  private async linkFile(link: FileLink) {
+    this.fileLink = link
+    this.set({ file: { name: link.name, inPlace: !!link.handle }, fileDirty: link.savedText !== this.draft })
+    try {
+      await this.repo?.putFileLink(link)
+    } catch {
+      /* liên kết chỉ để tiện, lỗi lưu không chặn */
+    }
+  }
+
+  /**
+   * Mở file .loop. Có File System Access API: mở hộp thoại và nhớ file để Ctrl/⌘+S ghi đè.
+   * Trả false nếu browser không hỗ trợ (UI dùng input file thay thế).
+   */
+  async openFile(): Promise<boolean> {
+    if (!canOpenPicker()) return false
+    try {
+      const picked = await pickOpenHandle()
+      if (picked) await this.importLoop(picked.file, picked.handle)
+    } catch (e) {
+      this.set({ notice: `Không mở được file: ${(e as Error).message}` })
+    }
+    return true
+  }
+
+  /** Mở file: hộp thoại hệ thống nếu có, không thì input file (gọi đồng bộ để giữ thao tác người dùng). */
+  openFileOrFallback() {
+    if (canOpenPicker()) void this.openFile()
+    else this.onOpenFallback?.()
+  }
+
+  /** Ctrl/⌘+S: ghi đè file đang gắn; chưa có file thì hỏi chỗ lưu. */
+  async saveFile(): Promise<void> {
+    const link = this.fileLink
+    if (link?.handle) {
+      const text = this.draft
+      try {
+        await writeHandle(link.handle, text)
+        await this.linkFile({ ...link, savedText: text })
+        this.set({ notice: `Đã lưu ${link.name}` })
+        return
+      } catch (e) {
+        if (!(e instanceof DOMException) || e.name !== 'NotAllowedError') {
+          this.set({ notice: `Không ghi được ${link.name}: ${(e as Error).message}. Chọn chỗ lưu khác.` })
+        }
+      }
+    }
+    await this.saveFileAs()
+  }
+
+  /** Ctrl/⌘+Shift+S: chọn file mới. Browser không hỗ trợ ghi đè thì tải xuống. */
+  async saveFileAs(): Promise<void> {
+    const text = this.draft
+    const suggested = this.fileLink?.name ?? loopFileName(this.st.project.title)
+    if (canSaveInPlace()) {
+      try {
+        const handle = await pickSaveHandle(suggested)
+        if (!handle) return
+        await writeHandle(handle, text)
+        await this.linkFile({ projectId: this.st.project.id, name: handle.name, savedText: text, handle })
+        this.set({ notice: `Đã lưu ${handle.name} — file chỉ chứa code, không kèm sample và mixer.` })
+        return
+      } catch (e) {
+        this.set({ notice: `Không lưu được file: ${(e as Error).message}. Đã chuyển sang tải xuống.` })
+      }
+    }
+    downloadText(suggested, text)
+    await this.linkFile({ projectId: this.st.project.id, name: suggested, savedText: text })
+    this.set({ notice: `Đã tải xuống ${suggested} — file chỉ chứa code, không kèm sample và mixer.` })
+  }
+
+  /** Export .loop: luôn tải xuống một bản, không đổi file đang gắn. */
   exportLoop() {
-    const blob = new Blob([this.draft], { type: 'text/plain;charset=utf-8' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `${this.st.project.title.replace(/[\\/:*?"<>|]+/g, '_') || 'ammic'}.loop`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    downloadText(loopFileName(this.st.project.title), this.draft)
     this.set({ notice: 'Đã tải .loop — file chỉ chứa code, không kèm sample và mixer.' })
   }
 
