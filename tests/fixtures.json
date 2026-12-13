@@ -1,0 +1,10 @@
+[
+ {"source":"kit = s(\"bd hh sd [hh bd]\")","cycle":0,"expected":[["bd",0,0.25],["hh",0.25,0.25],["sd",0.5,0.25],["hh",0.75,0.125],["bd",0.875,0.125]]},
+ {"source":"a = note(\"c4@2 ~ d4\")","cycle":0,"expected":[["c4",0,0.5],["d4",0.75,0.25]]},
+ {"source":"p = chord(\"<C^7 [Baug B7] Em9 [Dm G]>\").voicing()","cycle":1,"expected":[["Baug",0,0.5],["B7",0.5,0.5]]},
+ {"source":"p = chord(\"[C G]\").voicing().struct(\"x ~ x x\")","cycle":0,"expected":[["C",0,0.25],["G",0.5,0.25],["G",0.75,0.25]]},
+ {"source":"a = note(\"c#4*4\") # test","cycle":0,"expected":[["c#4",0,0.25],["c#4",0.25,0.25],["c#4",0.5,0.25],["c#4",0.75,0.25]]},
+ {"source":"bass = note(\"<c2 [a1 d2] f2 g1>\")","cycle":2,"expected":[["f2",0,1]]},
+ {"source":"a = note(\"[~@2 e4 g4] ~\")","cycle":0,"expected":[["e4",0.25,0.125],["g4",0.375,0.125]]},
+ {"source":"a = note(\"<~ c4>\")","cycle":4,"expected":[]}
+]

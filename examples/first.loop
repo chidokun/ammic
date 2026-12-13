@@ -1,0 +1,3 @@
+bells = note("c5 ~ e5 g5 ~ e5 d5 ~")
+piano = chord("<C^7 [Am7 Dm7] Fadd9 G7>").voicing().spiral(place="behind")
+drums = s("bd hh sd [hh bd] bd hh sd hh")
